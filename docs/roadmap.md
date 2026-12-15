@@ -12,7 +12,7 @@
 
 ## v0.1.2 — runtime 安全更新與 UDP 收送韌性（草案）
 
-詳見 [v0.1.2 Spec](releases/v0.1.2-spec.md) 與 [任務](releases/v0.1.2-task.md)。重點為更新有漏洞阻擋項的 runtime pack、避免單一封包的收送錯誤中止模擬，以及發布文件與 develop 掃描整理；尚待確認，未授權實作。
+詳見 [v0.1.2 Spec](releases/v0.1.2-spec.md)、[增量架構](releases/v0.1.2-architecture.md) 與 [任務](releases/v0.1.2-task.md)。重點為更新有漏洞阻擋項的 runtime pack、避免單一封包的收送錯誤中止模擬，以及發布文件與 develop 掃描整理；尚待確認，未授權實作。
 
 ## v0.2.0 — 候選事項，只列規劃
 
