@@ -185,6 +185,7 @@ for (var i = 0; i < 1000; i++)
 }
 Check(true, "1000 malformed packet samples cannot crash decoder");
 await SessionRegression.RunAsync(profile, Check);
+await UdpResilience.RunAsync(profile, Check);
 Console.WriteLine($"Completed {checks} checks.");
 
 sealed class ManualTime : TimeProvider
