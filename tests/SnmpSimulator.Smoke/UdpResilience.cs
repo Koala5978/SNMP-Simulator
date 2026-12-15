@@ -33,9 +33,10 @@ internal static class UdpResilience
         check(!UdpErrorPolicy.IsTolerated(UdpOperation.Receive, SocketError.HostUnreachable), "receive and send lists are separate");
         check(Enumerable.Range(0, UdpErrorPolicy.BackoffThreshold + 1).All(n => UdpErrorPolicy.ReceiveBackoff(n) == TimeSpan.Zero), "no backoff up to threshold");
         var t = UdpErrorPolicy.BackoffThreshold;
-        check(UdpErrorPolicy.ReceiveBackoff(t + 1) == TimeSpan.FromMilliseconds(10) && UdpErrorPolicy.ReceiveBackoff(t + 2) == TimeSpan.FromMilliseconds(20)
-            && UdpErrorPolicy.ReceiveBackoff(t + 4) == TimeSpan.FromMilliseconds(80), "backoff doubles after threshold");
-        check(UdpErrorPolicy.ReceiveBackoff(t + 5) == TimeSpan.FromMilliseconds(100) && UdpErrorPolicy.ReceiveBackoff(int.MaxValue) == TimeSpan.FromMilliseconds(100), "backoff is capped");
+        check(t >= 500, "a burst of hundreds of queued resets drains without delay");
+        check(UdpErrorPolicy.ReceiveBackoff(t + 1) == TimeSpan.FromMilliseconds(1) && UdpErrorPolicy.ReceiveBackoff(t + 2) == TimeSpan.FromMilliseconds(2)
+            && UdpErrorPolicy.ReceiveBackoff(t + 7) == TimeSpan.FromMilliseconds(64), "backoff doubles after threshold");
+        check(UdpErrorPolicy.ReceiveBackoff(t + 8) == TimeSpan.FromMilliseconds(100) && UdpErrorPolicy.ReceiveBackoff(int.MaxValue) == TimeSpan.FromMilliseconds(100), "backoff is capped");
     }
 
     private static async Task ServeAsync(SnmpAgent agent, string label, Action<bool, string> check)

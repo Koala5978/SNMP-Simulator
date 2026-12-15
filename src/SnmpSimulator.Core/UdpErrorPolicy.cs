@@ -8,8 +8,10 @@ public enum UdpOperation { Receive, Send }
 // Anything not listed is fatal: an unknown socket state must not keep running silently.
 public static class UdpErrorPolicy
 {
-    public const int BackoffThreshold = 16;
-    public static readonly TimeSpan InitialBackoff = TimeSpan.FromMilliseconds(10);
+    // Each queued ConnectionReset is a separate past event, so a burst must drain without delay;
+    // only an error that keeps repeating far beyond any plausible burst is throttled.
+    public const int BackoffThreshold = 1024;
+    public static readonly TimeSpan InitialBackoff = TimeSpan.FromMilliseconds(1);
     public static readonly TimeSpan MaxBackoff = TimeSpan.FromMilliseconds(100);
 
     // Windows control code that stops reporting ICMP port unreachable as ConnectionReset on receive.
