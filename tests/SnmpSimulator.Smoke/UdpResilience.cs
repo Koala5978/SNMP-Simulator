@@ -11,13 +11,42 @@ internal static class UdpResilience
 
     public static async Task RunAsync(DeviceProfile profile, Action<bool, string> check)
     {
+        Policy(check);
+        await ServeAsync(new SnmpAgent(profile), "", check);
+        if (OperatingSystem.IsWindows())
+            // Second layer: with Windows reset reporting left on, the receive loop must tolerate ConnectionReset itself.
+            await ServeAsync(new SnmpAgent(profile) { SuppressConnectionReset = false }, " [reset reporting on]", check);
+        else
+            Console.WriteLine("NOT RUN: ConnectionReset receive-path test requires Windows (enforced by Windows CI).");
+    }
+
+    private static void Policy(Action<bool, string> check)
+    {
+        foreach (var e in new[] { SocketError.ConnectionReset, SocketError.NetworkReset, SocketError.MessageSize })
+            check(UdpErrorPolicy.IsTolerated(UdpOperation.Receive, e), $"receive tolerates {e}");
+        foreach (var e in new[] { SocketError.ConnectionReset, SocketError.ConnectionRefused, SocketError.HostUnreachable,
+            SocketError.HostDown, SocketError.NetworkUnreachable, SocketError.NetworkDown, SocketError.NoBufferSpaceAvailable })
+            check(UdpErrorPolicy.IsTolerated(UdpOperation.Send, e), $"send tolerates {e}");
+        foreach (var e in new[] { SocketError.AccessDenied, SocketError.AddressNotAvailable, SocketError.NotSocket,
+            SocketError.InvalidArgument, SocketError.Shutdown, SocketError.SocketError })
+            check(!UdpErrorPolicy.IsTolerated(UdpOperation.Receive, e) && !UdpErrorPolicy.IsTolerated(UdpOperation.Send, e), $"{e} is fatal");
+        check(!UdpErrorPolicy.IsTolerated(UdpOperation.Receive, SocketError.HostUnreachable), "receive and send lists are separate");
+        check(Enumerable.Range(0, UdpErrorPolicy.BackoffThreshold + 1).All(n => UdpErrorPolicy.ReceiveBackoff(n) == TimeSpan.Zero), "no backoff up to threshold");
+        var t = UdpErrorPolicy.BackoffThreshold;
+        check(UdpErrorPolicy.ReceiveBackoff(t + 1) == TimeSpan.FromMilliseconds(10) && UdpErrorPolicy.ReceiveBackoff(t + 2) == TimeSpan.FromMilliseconds(20)
+            && UdpErrorPolicy.ReceiveBackoff(t + 4) == TimeSpan.FromMilliseconds(80), "backoff doubles after threshold");
+        check(UdpErrorPolicy.ReceiveBackoff(t + 5) == TimeSpan.FromMilliseconds(100) && UdpErrorPolicy.ReceiveBackoff(int.MaxValue) == TimeSpan.FromMilliseconds(100), "backoff is capped");
+    }
+
+    private static async Task ServeAsync(SnmpAgent agent, string label, Action<bool, string> check)
+    {
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(60));
-        var agent = new SnmpAgent(profile);
         var endpoint = FreeEndpoint();
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(timeout.Token);
         var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var run = agent.RunAsync(endpoint, stop.Token, () => ready.SetResult());
         await ready.Task.WaitAsync(timeout.Token);
+        check(agent.ConnectionResetSuppressed == (OperatingSystem.IsWindows() && agent.SuppressConnectionReset), $"Windows ConnectionReset reporting disabled only where applicable{label}");
 
         // Mixed traffic: valid, wrong community and malformed packets keep received = sent + dropped.
         using (var client = new UdpClient())
@@ -28,7 +57,7 @@ internal static class UdpResilience
             await client.SendAsync(Get(NameOid), endpoint, timeout.Token);
             for (var i = 0; i < 2; i++) await client.ReceiveAsync(timeout.Token);
             await Settle(agent, 4, timeout.Token);
-            check(agent.Received == 4 && agent.Sent == 2 && agent.Dropped == 2, "mixed traffic counters: received = sent + dropped");
+            check(agent.Received == 4 && agent.Sent == 2 && agent.Dropped == 2, $"mixed traffic counters: received = sent + dropped{label}");
         }
 
         // A client that closes before its responses arrive makes Windows report ConnectionReset
@@ -53,21 +82,21 @@ internal static class UdpResilience
             }
             catch (OperationCanceledException) when (!timeout.IsCancellationRequested) { }
             check(answered && reply.Buffer.Length > 0 && !run.IsCompleted,
-                $"listener keeps serving after a client closes before its responses, round {round}{(OperatingSystem.IsWindows() ? "" : " (ConnectionReset only reproduces on Windows)")}");
+                $"listener keeps serving after a client closes before its responses, round {round}{label}{(OperatingSystem.IsWindows() ? "" : " (ConnectionReset only reproduces on Windows)")}");
         }
         await Settle(agent, 4 + 5 * 101, timeout.Token);
-        check(agent.Received == agent.Sent + agent.Dropped, $"abandoned-client counters balance: {agent.Received} = {agent.Sent} + {agent.Dropped}");
+        check(agent.Received == agent.Sent + agent.Dropped, $"abandoned-client counters balance: {agent.Received} = {agent.Sent} + {agent.Dropped}{label}");
 
         stop.Cancel();
         await run;
-        check(run.IsCompletedSuccessfully, "stop after abandoned clients is a normal cancellation");
+        check(run.IsCompletedSuccessfully, $"stop after abandoned clients is a normal cancellation{label}");
         var restart = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         using var stopAgain = CancellationTokenSource.CreateLinkedTokenSource(timeout.Token);
         var again = agent.RunAsync(endpoint, stopAgain.Token, () => restart.SetResult());
         await restart.Task.WaitAsync(timeout.Token);
         stopAgain.Cancel();
         await again;
-        check(again.IsCompletedSuccessfully, "same endpoint restarts after abandoned-client rounds");
+        check(again.IsCompletedSuccessfully, $"same endpoint restarts after abandoned-client rounds{label}");
     }
 
     // Wait until every sent datagram has been accounted for (received and resolved) or time runs out.
