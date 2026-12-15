@@ -2,7 +2,7 @@
 
 以 C#／.NET 10 與 WPF 開發的 Windows SNMP 模擬工具，用來測試監控系統、MIB Browser 與 SNMP 查詢程式。可透過內建範例或外部 JSON 模擬一台唯讀設備。
 
-目前原始碼版本為 **v0.1.1**；正式可下載版本以 [GitHub Releases](https://github.com/Koala5978/SNMP-Simulator/releases) 為準，變更紀錄見 [CHANGELOG](CHANGELOG.md)。
+目前原始碼版本為 **v0.1.2**（開發中，尚未發布）；正式可下載版本以 [GitHub Releases](https://github.com/Koala5978/SNMP-Simulator/releases) 為準，變更紀錄見 [CHANGELOG](CHANGELOG.md)。
 
 ## 系統需求與下載
 
@@ -25,6 +25,11 @@
 | 操作 | 開始、停止、失敗後修正重試、停止後重新載入 |
 | 狀態 | 設備名稱、OID 數量、監聽端點及累計接收／送出／丟棄數 |
 | 唯讀保護 | SET 回傳拒絕錯誤，不改變資料；錯誤 community 不回應 |
+
+### v0.1.2 修正重點
+
+- runtime 安全更新：內建的 .NET runtime 升至 10.0.16，修正舊版 runtime 的已公告漏洞。v0.1.0／v0.1.1 使用者請升級。
+- 用戶端逾時、中途取消或先關閉時，模擬不再整個停止；該封包計入丟棄數，其他查詢照常回應。
 
 ### v0.1.1 修正重點
 
@@ -61,13 +66,13 @@ snmpwalk -v1 -c public -On 127.0.0.1:161 1.3.6.1.2.1
 snmpbulkwalk -v2c -c public -On 127.0.0.1:161 1.3.6.1.2.1
 ```
 
-畫面的送出數表示本機 socket 送出成功，丟棄數表示程式決定不回應；兩者不等同用戶端成功率或網路丟包率。
+畫面的送出數表示本機 socket 送出成功；丟棄數表示程式決定不回應（錯誤 community、無效封包、不支援操作、超限），或回應無法從本機送出。平時收到 = 送出 + 丟棄；兩者不等同用戶端成功率或網路丟包率。
 
 ## 自訂設備 JSON
 
 完整格式見 [samples/device.json](samples/device.json)。
 
-- `schemaVersion` 目前為 `1`；v0.1.1 延用 v0.1.0 格式，不需轉換。
+- `schemaVersion` 目前為 `1`；v0.1.1／v0.1.2 延用 v0.1.0 格式，不需轉換。
 - `name` 為設備顯示名稱，`community` 為 v1／v2c 共用值。
 - `objects` 每筆指定完整數字 `oid`、明確 `type` 及固定資料的 `value`。
 - 支援 `OctetString`（UTF-8 文字）、`Integer32`、`ObjectIdentifier`、`Counter32`、`Gauge32`、`TimeTicks`、`Uptime`。
@@ -125,7 +130,11 @@ GitHub Actions 執行 Windows 建置／測試、CodeQL C# SAST、相依漏洞及
 | 文件 | 內容 |
 | --- | --- |
 | [CHANGELOG](CHANGELOG.md) | 版本變更與發布狀態 |
-| [v0.1.1 Spec](docs/releases/v0.1.1-spec.md) | 本版範圍與驗收條件 |
+| [v0.1.2 Spec](docs/releases/v0.1.2-spec.md) | 本版範圍與驗收條件 |
+| [v0.1.2 架構](docs/releases/v0.1.2-architecture.md) | runtime 更新、UDP 收送韌性與分支掃描 |
+| [v0.1.2 任務](docs/releases/v0.1.2-task.md) | 實作及交付進度 |
+| [v0.1.2 驗證紀錄](docs/releases/v0.1.2-verification.md) | 自動檢查、Windows CI 與待補證據 |
+| [v0.1.1 Spec](docs/releases/v0.1.1-spec.md) | v0.1.1 範圍與驗收條件 |
 | [v0.1.1 架構](docs/releases/v0.1.1-architecture.md) | 錯誤快照、生命週期、版本來源與安全交付 |
 | [v0.1.1 任務](docs/releases/v0.1.1-task.md) | 實作及交付進度 |
 | [v0.1.1 驗證紀錄](docs/releases/v0.1.1-verification.md) | 自動檢查、使用者驗收與待核實證據 |

@@ -2,7 +2,7 @@
 
 ## Supported scope
 
-目前 v0.1.0 為已發布版本，v0.1.1 規劃中。優先修正最新維護版本的安全問題；舊版是否回補依影響個別評估。
+目前最新維護版本為 v0.1.2（開發中；發布前最新已發布版本為 v0.1.1）。v0.1.0／v0.1.1 內含的 runtime pack 10.0.14 有已公告的 High／Critical 漏洞，請升級；舊版不另行回補。優先修正最新維護版本的安全問題。
 
 本工具接收不可信 UDP／BER 與設備 JSON。v1／v2c community 為明文，並非加密或強驗證協定；用途為可控測試網路。預設 loopback，對外監聽與防火牆由使用者管理，不主張可安全暴露於 Internet。
 
@@ -14,7 +14,8 @@
 
 ## Automated checks
 
-- `.github/workflows/security.yml`：PR 至 develop／main、推送、每週一 02:23 UTC、手動及 reusable workflow。CodeQL 在 Windows 實際編譯 C#／WPF，分析 security-extended；另外執行 NuGet／runtime pack／Python advisory 與現有協定邊界測試。
+- `.github/workflows/security.yml`：PR 至 develop／main、推送、手動及 reusable workflow。
+- `.github/workflows/security-scheduled.yml`：每週一 02:23 UTC（與手動）以 reusable workflow 分別掃描 main 與 develop 的最新 commit；兩者 artifact 加上分支後綴，CodeQL 結果以 `upload_ref` 歸屬對應分支，並記錄實際掃描的 commit。排程只從預設分支執行。CodeQL 在 Windows 實際編譯 C#／WPF，分析 security-extended；另外執行 NuGet／runtime pack／Python advisory 與現有協定邊界測試。
 - `scripts/security_scan.py`：標準函式庫實作報告門檻，沒有額外第三方 scanner 套件。Python 以 pip 的 wheel-only dry-run report 解析完整測試相依，再查每個版本的 PyPI JSON advisories；不安裝被測套件或執行 sdist。
 - NuGet 包含直接／遞移套件，另建立不參與產品建置的 audit-only project 納入固定的 .NETCore 與 WindowsDesktop runtime packs。這不是逐個原生 DLL／OS 漏洞的完整分析，仍須追蹤 .NET 官方安全公告及主機更新。
 - CodeQL High／Critical（security-severity >=7）及 error 阻擋；NuGet High／Critical 阻擋。低／中資訊保留於報告供追蹤；PyPI advisory 不統一提供嚴重度，因此所有有效 advisory 阻擋。feed 或掃描錯誤、缺報告也失敗。

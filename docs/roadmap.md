@@ -10,9 +10,9 @@
 
 詳見 [v0.1.1 Spec](releases/v0.1.1-spec.md) 及該版任務／驗證紀錄。重點為錯誤訊息被刷新覆蓋、錯誤後重試及版本／文件一致性；本節不代表 v0.1.1 的即時發布狀態。
 
-## v0.1.2 — runtime 安全更新與 UDP 收送韌性（草案）
+## v0.1.2 — runtime 安全更新與 UDP 收送韌性
 
-詳見 [v0.1.2 Spec](releases/v0.1.2-spec.md)、[增量架構](releases/v0.1.2-architecture.md) 與 [任務](releases/v0.1.2-task.md)。重點為更新有漏洞阻擋項的 runtime pack、避免單一封包的收送錯誤中止模擬，以及發布文件與 develop 掃描整理；尚待確認，未授權實作。
+詳見 [v0.1.2 Spec](releases/v0.1.2-spec.md)、[增量架構](releases/v0.1.2-architecture.md) 與 [任務](releases/v0.1.2-task.md)。重點為更新有漏洞阻擋項的 runtime pack、避免單一封包的收送錯誤中止模擬，以及發布文件與 develop 掃描整理；已確認並實作中；發布狀態以 CHANGELOG 為準。
 
 ## v0.2.0 — 候選事項，只列規劃
 
