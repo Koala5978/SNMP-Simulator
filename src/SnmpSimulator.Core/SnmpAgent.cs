@@ -21,6 +21,10 @@ public sealed class SnmpAgent
     public long Received => Interlocked.Read(ref received);
     public long Sent => Interlocked.Read(ref sent);
     public long Dropped => Interlocked.Read(ref dropped);
+    // Diagnostic: whether Windows ConnectionReset reporting was disabled for the current listener.
+    public bool ConnectionResetSuppressed { get; private set; }
+    // Test seam: leave Windows reset reporting on to exercise the tolerated-receive path.
+    internal bool SuppressConnectionReset { get; init; } = true;
     public SnmpAgent(DeviceProfile profile, TimeProvider? timeProvider = null)
     {
         time = timeProvider ?? TimeProvider.System;
@@ -47,21 +51,49 @@ public sealed class SnmpAgent
         {
             cancellationToken.ThrowIfCancellationRequested();
             using var socket = new UdpClient(endpoint);
+            ConnectionResetSuppressed = SuppressConnectionReset && TrySuppressConnectionReset(socket.Client);
             started = time.GetTimestamp();
             Interlocked.Exchange(ref received, 0); Interlocked.Exchange(ref sent, 0); Interlocked.Exchange(ref dropped, 0);
             ready();
+            var receiveErrors = 0;
             while (true)
             {
-                var packet = await socket.ReceiveAsync(cancellationToken);
+                UdpReceiveResult packet;
+                try { packet = await socket.ReceiveAsync(cancellationToken); }
+                catch (SocketException ex) when (!cancellationToken.IsCancellationRequested &&
+                    UdpErrorPolicy.IsTolerated(UdpOperation.Receive, ex.SocketErrorCode))
+                {
+                    // No datagram was received; back off only when errors repeat without a successful receive.
+                    var delay = UdpErrorPolicy.ReceiveBackoff(++receiveErrors);
+                    if (delay > TimeSpan.Zero) await Task.Delay(delay, cancellationToken);
+                    continue;
+                }
+                receiveErrors = 0;
                 Interlocked.Increment(ref received);
                 var response = Respond(packet.Buffer);
                 if (response is null) { Interlocked.Increment(ref dropped); continue; }
-                await socket.SendAsync(response, packet.RemoteEndPoint, cancellationToken);
+                try { await socket.SendAsync(response, packet.RemoteEndPoint, cancellationToken); }
+                catch (SocketException ex) when (!cancellationToken.IsCancellationRequested &&
+                    UdpErrorPolicy.IsTolerated(UdpOperation.Send, ex.SocketErrorCode))
+                {
+                    // The response could not leave this host: count it as dropped, keep serving others.
+                    Interlocked.Increment(ref dropped);
+                    continue;
+                }
                 Interlocked.Increment(ref sent);
             }
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { }
+        catch (Exception ex) when (cancellationToken.IsCancellationRequested &&
+            ex is OperationCanceledException or SocketException or ObjectDisposedException) { }
         finally { Interlocked.Exchange(ref active, 0); }
+    }
+
+    // Failure only loses the first layer of protection; the receive loop still tolerates ConnectionReset.
+    private static bool TrySuppressConnectionReset(Socket socket)
+    {
+        if (!OperatingSystem.IsWindows()) return false;
+        try { socket.IOControl(UdpErrorPolicy.SioUdpConnReset, new byte[4], null); return true; }
+        catch (Exception ex) when (ex is SocketException or NotSupportedException or PlatformNotSupportedException) { return false; }
     }
 
     public byte[]? Respond(ReadOnlyMemory<byte> bytes)

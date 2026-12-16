@@ -30,3 +30,9 @@ CodeQL 必須取得真實 SARIF，所有高嚴重度與掃描失敗都阻擋；�
 這表示已通過設定的阻擋條件，不宣稱零告警或沒有漏洞。本回報未單獨確認 Dependency audit、Protocol boundary tests 或其他 PR 必要檢查，合併前仍須檢查整體狀態。
 
 Agent 嘗試讀取該 Actions run 與 PR 狀態時，GitHub REST／GraphQL API 仍回覆 Forbidden，未能獨立取得 head SHA／整體結論，也未代為合併。來源證據為使用者回報及所提供的 job 連結，不補造其他檢查結果。
+
+## v0.1.2 runtime 更新（2026-12-15）
+
+- 以本地 Microsoft .NET SDK 10.0.405（Linux x64）執行 `python scripts/security_scan.py sca`，在 10.0.14 重現 GitHub 的 11 個阻擋項，全部屬於 Microsoft.NETCore.App.Runtime.win-x64 10.0.14（10 High、1 Critical），明細見 [v0.1.2 驗證紀錄](../docs/releases/v0.1.2-verification.md)。WindowsDesktop runtime pack、專案套件與 PyPI 測試相依沒有阻擋項。
+- 兩個 runtime pack 升至 10.0.16 後重跑：無 High／Critical，vulnerable 清單為空，exit 0。PyPI：PySNMP 7.1.35、pyasn1 0.6.5 無有效 advisory。
+- 10.0.14 的初次紀錄保留於上文；advisory 資料庫會更新，本次 clean 結果不永久代表通過。

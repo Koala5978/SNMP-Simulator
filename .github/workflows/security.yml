@@ -4,14 +4,22 @@ on:
     branches: [main, develop, 'chore/security-*', 'fix/**']
   pull_request:
     branches: [main, develop]
-  schedule:
-    - cron: '23 2 * * 1'
   workflow_dispatch:
   workflow_call:
     inputs:
       source_ref:
         type: string
         required: false
+      # Distinguishes artifacts when one run calls this workflow more than once.
+      artifact_suffix:
+        type: string
+        required: false
+        default: ''
+      # Full ref (refs/heads/develop) the CodeQL results belong to when it differs from the triggering ref.
+      upload_ref:
+        type: string
+        required: false
+        default: ''
 permissions:
   contents: read
 jobs:
@@ -27,6 +35,18 @@ jobs:
         with:
           ref: ${{ inputs.source_ref || github.sha }}
           persist-credentials: false
+      - name: Record scanned source commit
+        id: source
+        shell: bash
+        env:
+          REQUESTED: ${{ inputs.source_ref || github.sha }}
+        run: |
+          sha=$(git rev-parse HEAD)
+          requested="$REQUESTED"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "Scanned source: $requested -> $sha" >> "$GITHUB_STEP_SUMMARY"
+          mkdir -p artifacts/security/codeql
+          echo "$requested $sha" >> artifacts/security/codeql/SOURCE_COMMIT.txt
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '10.0.x'
@@ -49,12 +69,15 @@ jobs:
         with:
           output: artifacts/security/codeql
           category: csharp-security
+          # ref and sha must be given together; empty values keep the triggering ref.
+          ref: ${{ inputs.upload_ref }}
+          sha: ${{ inputs.upload_ref && steps.source.outputs.sha || '' }}
       - name: Block high/critical security findings
         run: python scripts/security_scan.py sarif
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: security-sast-${{ github.run_id }}-${{ github.run_attempt }}
+          name: security-sast-${{ github.run_id }}-${{ github.run_attempt }}${{ inputs.artifact_suffix && format('-{0}', inputs.artifact_suffix) || '' }}
           path: artifacts/security/codeql/
           if-no-files-found: warn
   dependencies:
@@ -66,6 +89,18 @@ jobs:
         with:
           ref: ${{ inputs.source_ref || github.sha }}
           persist-credentials: false
+      - name: Record scanned source commit
+        id: source
+        shell: bash
+        env:
+          REQUESTED: ${{ inputs.source_ref || github.sha }}
+        run: |
+          sha=$(git rev-parse HEAD)
+          requested="$REQUESTED"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "Scanned source: $requested -> $sha" >> "$GITHUB_STEP_SUMMARY"
+          mkdir -p artifacts/security/sca
+          echo "$requested $sha" >> artifacts/security/sca/SOURCE_COMMIT.txt
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '10.0.x'
@@ -79,7 +114,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: security-dependencies-${{ github.run_id }}-${{ github.run_attempt }}
+          name: security-dependencies-${{ github.run_id }}-${{ github.run_attempt }}${{ inputs.artifact_suffix && format('-{0}', inputs.artifact_suffix) || '' }}
           path: artifacts/security/sca/
           if-no-files-found: warn
   protocol:
@@ -91,6 +126,16 @@ jobs:
         with:
           ref: ${{ inputs.source_ref || github.sha }}
           persist-credentials: false
+      - name: Record scanned source commit
+        id: source
+        shell: bash
+        env:
+          REQUESTED: ${{ inputs.source_ref || github.sha }}
+        run: |
+          sha=$(git rev-parse HEAD)
+          requested="$REQUESTED"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "Scanned source: $requested -> $sha" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '10.0.x'

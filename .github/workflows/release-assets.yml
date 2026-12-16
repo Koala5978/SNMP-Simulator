@@ -18,6 +18,8 @@ jobs:
     uses: ./.github/workflows/security.yml
     with:
       source_ref: ${{ github.event.release.tag_name || inputs.tag }}
+      # A manual run is triggered on the default branch; attribute CodeQL results to the tag.
+      upload_ref: refs/tags/${{ github.event.release.tag_name || inputs.tag }}
     permissions:
       contents: read
       security-events: write
