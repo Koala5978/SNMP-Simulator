@@ -6,6 +6,7 @@
 - 修正 Windows 上用戶端先關閉 socket（例如逾時或中途取消）時，下一次接收的 ConnectionReset 使整個模擬停止的問題。單一封包的收送錯誤不再中止模擬；送出失敗計入丟棄數；其他嚴重 socket 錯誤仍停止並顯示原因。
 - 每週安全排程改為分別掃描 main 與 develop，artifact 與 CodeQL 結果不互相覆蓋；手動補跑 Release 時 CodeQL 結果歸屬該 tag。
 - 互通測試工具 PySNMP 升至 7.1.35。
+- 授權政策：允許清單加入 Unicode-3.0 與 ICU；THIRD-PARTY-NOTICES 說明 runtime 聲明中各附加條款是否實際隨 EXE 散布（ICU 未散布，聲明照原文保留）。
 
 尚待本候選的 GitHub CI、Windows 人工驗收與交付，沒有 v0.1.2 tag／Release。
 
