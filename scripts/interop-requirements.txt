@@ -1,2 +1,2 @@
-pysnmp==7.1.35
+pysnmp==7.1.36
 pyasn1==0.6.5
