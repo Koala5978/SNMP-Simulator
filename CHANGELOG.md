@@ -8,7 +8,7 @@
 - 互通測試工具 PySNMP 升至 7.1.35。
 - 授權政策：允許清單加入 Unicode-3.0 與 ICU；THIRD-PARTY-NOTICES 說明 runtime 聲明中各附加條款是否實際隨 EXE 散布（ICU 未散布，聲明照原文保留）。
 
-尚待本候選的 GitHub CI、Windows 人工驗收與交付，沒有 v0.1.2 tag／Release。
+候選 CI 與安全檢查通過，使用者回報 Windows 人工驗收通過；尚未合併至 main，沒有 v0.1.2 tag／Release。
 
 ## v0.1.1
 
