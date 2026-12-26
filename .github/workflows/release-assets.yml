@@ -18,6 +18,8 @@ jobs:
     uses: ./.github/workflows/security.yml
     with:
       source_ref: ${{ github.event.release.tag_name || inputs.tag }}
+      # A manual run is triggered on the default branch; attribute CodeQL results to the tag.
+      upload_ref: refs/tags/${{ github.event.release.tag_name || inputs.tag }}
     permissions:
       contents: read
       security-events: write
@@ -37,7 +39,7 @@ jobs:
           if ($env:RELEASE_TAG -notmatch '^v[0-9]+\.[0-9]+\.[0-9]+$') {
             throw 'Expected a stable vMAJOR.MINOR.PATCH release tag.'
           }
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           ref: ${{ env.RELEASE_TAG }}
           fetch-depth: 0
@@ -50,10 +52,10 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Release source must already be merged into main.' }
           gh release view $env:RELEASE_TAG --repo $env:GH_REPO
           if ($LASTEXITCODE -ne 0) { throw 'Create the GitHub Release first.' }
-      - uses: actions/setup-dotnet@v5
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '10.0.x'
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
       - name: Check assembly version and test tagged source
@@ -102,7 +104,7 @@ jobs:
           $files = @(Get-ChildItem artifacts/release -File | ForEach-Object { $_.FullName })
           gh release upload $env:RELEASE_TAG @files --repo $env:GH_REPO
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: release-assets-${{ env.RELEASE_TAG }}

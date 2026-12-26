@@ -1,0 +1,29 @@
+name: Scheduled security checks
+# Scheduled workflows only run from the default branch, so this file scans main and develop explicitly.
+on:
+  schedule:
+    - cron: '23 2 * * 1'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  main:
+    name: main
+    uses: ./.github/workflows/security.yml
+    with:
+      source_ref: main
+      artifact_suffix: main
+      upload_ref: refs/heads/main
+    permissions:
+      contents: read
+      security-events: write
+  develop:
+    name: develop
+    uses: ./.github/workflows/security.yml
+    with:
+      source_ref: develop
+      artifact_suffix: develop
+      upload_ref: refs/heads/develop
+    permissions:
+      contents: read
+      security-events: write
